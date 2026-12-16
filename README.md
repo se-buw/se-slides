@@ -242,6 +242,10 @@ A quiz slide is a slide with `{{< qr var:quiz >}}`; one slide is one question:
 
 - `::: tip`, `::: pitfall`, `::: java25` — coloured boxes; `::: {.java25 since=16}` for a modern
   feature from an earlier release (label "Java 16")
+- `::: definition` — a term and its meaning (label "Definition"). `::: {.contract of="gcd(a, b)"}` —
+  what a method, class or interface promises, as a list with the bold keywords **requires**,
+  **returns**, **changes**, **throws**, **invariant**, **promises** (label "Contract gcd(a, b)"; without
+  `of`, "Contract")
 - `::: notes` — speaker notes (press `S` in the browser)
 - `::: todo` — visible reminder while drafting; fails `-Strict`
 - `{{< qr var:quiz >}}` — QR code and link, URL from `_variables.yml` (`size=110` for a smaller code)

@@ -211,7 +211,7 @@
     const scale = slideScale();
     const top = section.getBoundingClientRect().top;
     let bottom = 0;
-    section.querySelectorAll("h1, h2, p, li, pre, table, img, svg, .listing, .columns, .callout, .tip, .pitfall, .java25")
+    section.querySelectorAll("h1, h2, p, li, pre, table, img, svg, .listing, .columns, .callout, .tip, .pitfall, .java25, .definition, .contract")
       .forEach(function (el) {
         if (el.closest(".notes, aside")) return;
         const r = el.getBoundingClientRect();

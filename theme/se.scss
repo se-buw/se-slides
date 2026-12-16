@@ -37,6 +37,10 @@ $presentation-line-height: 1.3;
   --course-tip-bg: #eaf1f9;
   --course-pitfall-bg: #fbecea;
   --course-java25-bg: #fdf6d8;
+  --course-definition-bg: #e9f5ec;
+  --course-definition-ink: #1f6f3a;
+  --course-contract-bg: #f1ecf8;
+  --course-contract-ink: #5f3a93;
 }
 
 // Dark mode. Quarto compiles one theme per reveal.js deck, so the dark variant overrides reveal's
@@ -66,6 +70,10 @@ $dark-paper: #ecebe6;        // behind QR codes
   --course-tip-bg: #1d2b3d;
   --course-pitfall-bg: #3b2321;
   --course-java25-bg: #36301a;
+  --course-definition-bg: #1d3326;
+  --course-definition-ink: #8fd6a6;
+  --course-contract-bg: #2c2540;
+  --course-contract-ink: #c7adf2;
 
   .reveal pre { background-color: $dark-code-bg; }
   .reveal div.sourceCode { border-color: #3d3d3d; }
@@ -128,7 +136,7 @@ $dark-paper: #ecebe6;        // behind QR codes
 .reveal table th { border-bottom: 2px solid var(--course-ink); }
 
 // callout-like boxes
-.reveal .tip, .reveal .pitfall, .reveal .java25 {
+.reveal .tip, .reveal .pitfall, .reveal .java25, .reveal .definition, .reveal .contract {
   border-radius: 4px;
   padding: 0.35em 0.7em;
   margin: 0.5em 0;
@@ -137,11 +145,21 @@ $dark-paper: #ecebe6;        // behind QR codes
 .reveal .tip     { background: var(--course-tip-bg); }
 .reveal .pitfall { background: var(--course-pitfall-bg); }
 .reveal .java25  { background: var(--course-java25-bg); }
+.reveal .definition { background: var(--course-definition-bg); }
+.reveal .contract   { background: var(--course-contract-bg); }
 .reveal .tip::before     { content: "Tip  "; font-weight: 600; color: var(--course-accent); }
 .reveal .pitfall::before { content: "Pitfall  "; font-weight: 600; color: var(--course-marker); }
 .reveal .java25::before  { content: "Java 25  "; font-weight: 600; }
 // ::: {.java25 since=16}: a modern feature older than Java 25
 .reveal .java25[data-since]::before { content: "Java " attr(data-since) "  "; }
+// ::: definition, ::: {.contract of="gcd(a, b)"}: a term and its meaning; what a method, class or
+// interface promises (requires, returns, throws, invariant)
+.reveal .definition::before { content: "Definition  "; font-weight: 600; color: var(--course-definition-ink); }
+.reveal .contract::before   { content: "Contract  "; font-weight: 600; color: var(--course-contract-ink); }
+.reveal .contract[data-of]::before { content: "Contract " attr(data-of) "  "; }
+.reveal .definition > :first-child, .reveal .contract > :first-child { margin-top: 0; }
+.reveal .definition > :last-child, .reveal .contract > :last-child { margin-bottom: 0; }
+.reveal .contract ul { margin: 0.2em 0 0 0; }
 
 .reveal .footer { font-size: 0.4em; color: var(--course-muted); }
 .reveal .slide-number { font-size: 0.5em; background: transparent; color: var(--course-muted); }
