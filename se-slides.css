@@ -109,7 +109,9 @@ html.print-pdf .reveal .code-actions button { display: none; }
 .reveal .slides section .corner { position: absolute; right: 0; top: 0; }
 /* Voting is over once the answer shows: the QR code of a question makes room for it */
 .reveal .slides section .corner { transition: opacity 0.3s; }
-.reveal .slides section:has(.answer.visible) .corner { opacity: 0; pointer-events: none; }
+/* section.slide, not section: the bare <section> around a part (vertical stack) holds the answers of
+   all its slides, and an earlier answer would hide the QR code of every later question in the part */
+.reveal .slides section.slide:has(.answer.visible) .corner { opacity: 0; pointer-events: none; }
 
 /* Links in the bottom left corner (se-slides.js): list of lectures, recording, dark/light theme */
 .reveal .course-links {
