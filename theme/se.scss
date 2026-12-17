@@ -159,7 +159,7 @@ $dark-paper: #ecebe6;        // behind QR codes
 .reveal .contract[data-of]::before { content: "Contract " attr(data-of) "  "; }
 .reveal .definition > :first-child, .reveal .contract > :first-child { margin-top: 0; }
 .reveal .definition > :last-child, .reveal .contract > :last-child { margin-bottom: 0; }
-.reveal .contract ul { margin: 0.2em 0 0 0; }
+.reveal .contract ul { margin: 0.2em 0 0 1em; } // keep reveal's indent: the bullets stay inside the box
 
 .reveal .footer { font-size: 0.4em; color: var(--course-muted); }
 .reveal .slide-number { font-size: 0.5em; background: transparent; color: var(--course-muted); }
