@@ -35,6 +35,11 @@ git clone --recurse-submodules https://github.com/se-buw/<course>.git
 
 `bootstrap.ps1` downloads the pinned Quarto and the latest Temurin JDK 25 into one shared tool cache
 (`%LOCALAPPDATA%\se-slides`, or `$env:SE_SLIDES_HOME`); all courses use it. No admin rights needed.
+It also downloads a headless browser (chrome-headless-shell) for the PDF export and the layout report,
+and sets `QUARTO_CHROMIUM` to it for your user, so that Quarto's own browser jobs (Mermaid diagrams in
+PDF/Typst output, e.g. a book) do not fall back to the system Edge, which crashes them. Restart VS Code
+afterwards. On Linux/macOS (and in CI) `tools/bootstrap.sh` downloads the same browser; Quarto and the
+JDK come from the system there.
 Only for generated lecture videos: `bootstrap.ps1 -Video` adds uv and ffmpeg, and `-Gpu <target>`
 an environment for an AMD GPU (see "Generated lecture videos"). A lecture laptop needs neither.
 
@@ -62,10 +67,15 @@ compiles and debugs with Java 25, add to your **user** settings:
 | `./build.ps1 -Lenient` | drafting: missing alt text, credits or regions only warn |
 | `./build.ps1 05 -Layout` | HTML plus layout report (`_build/layout/05-….txt`; also part of `-Pdf`) |
 | `./build.ps1 05 -ShowLayout` | also marks overflowing slides in the HTML and PDF (red outline and label) |
-| `./build.ps1 -Strict` | release: also fails on `::: todo` blocks and layout problems |
+| `./build.ps1 -Strict` | release: also fails on `::: todo` blocks, narration errors and missing JavaFX; reports layout problems |
 | `./build.ps1 -Clean` | deletes the build output and makes all code results and screenshots again |
 
-On Linux/macOS/CI: `./build.sh [lecture] [--pdf] [--strict] [--show-layout] [--clean] [--release]`.
+On Linux/macOS/CI: `./build.sh [lecture] [--pdf] [--layout] [--strict] [--lenient] [--show-layout] [--clean] [--release]`,
+with the same behaviour: the same browser (run `tools/bootstrap.sh` once), the same PDF retries and
+the same layout report. In GitHub Actions the layout problems appear as warning annotations of the run.
+
+The PDF export checks each PDF: if the browser printed before the slides were laid out (fewer pages
+than slides), wrote nothing or hung (2 minutes), it tries again, up to 4 times.
 
 The build fails if code does not compile, a program crashes, a jshell snippet fails, a file in
 `broken/` compiles, an image has no alt text or no entry in `images/credits.yml`, or an included
@@ -105,7 +115,8 @@ layout problem. Three switches, independent of each other:
 - `-Layout` (also part of `-Pdf`, `-Moodle` and `-Strict`) checks every deck in a
   headless browser and lists the problems (slide number and title) on the console and in
   `_build/layout/<deck>.txt`. It only reports.
-- `-Strict` fails the build if that list is not empty.
+- Layout problems never fail a build, also not with `-Strict` or in CI: they are for the author to
+  judge (some, such as small diagram text, may be accepted), and a release must not wait for them.
 - `-ShowLayout` marks the problem slides in the built HTML and PDF with a red dashed outline and a
   label, for fixing them in the browser. The setting is baked into the HTML: rebuild without it
   before presenting. The Moodle bundle never has marks.
@@ -488,7 +499,9 @@ course, commit and push from there. A submodule is checked out on a detached HEA
 noticeable changes.
 
 Pinned tool versions: `tools/bootstrap.ps1` (Quarto) and `template/.github/workflows/build.yml` (also
-in each course's workflow).
+in each course's workflow). The JDK (latest 25.x) and the browser (Chrome for Testing, Stable) are
+downloaded when missing; `bootstrap.sh --update` and deleting the folder in the tool cache before
+`bootstrap.ps1` fetch a current one.
 
 ## Licences
 

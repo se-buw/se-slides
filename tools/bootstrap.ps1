@@ -64,6 +64,14 @@ if (-not (Test-Path $shell)) {
   $url = ($versions.channels.$ChromeChannel.downloads.'chrome-headless-shell' | Where-Object platform -eq 'win64').url
   Get-Zip $url (Join-Path $Tools 'chrome-headless-shell')
 }
+# Quarto needs a browser too (Mermaid diagrams in PDF/Typst output, e.g. the book). Without this it
+# takes the system Edge, which exits early and crashes the render. Set for the user, so that every Quarto
+# call (scripts, VS Code) uses this one; an own QUARTO_CHROMIUM is kept.
+$userChromium = [Environment]::GetEnvironmentVariable('QUARTO_CHROMIUM', 'User')
+if (-not $userChromium -or -not (Test-Path $userChromium)) {
+  [Environment]::SetEnvironmentVariable('QUARTO_CHROMIUM', $shell, 'User')
+  Write-Host "QUARTO_CHROMIUM=$shell (for your user; restart VS Code to pick it up)"
+}
 # Lecture videos only (tools/lecture-video): uv makes their Python environment on first use
 $uv = Join-Path $Tools 'uv/uv.exe'
 if ($Video) {

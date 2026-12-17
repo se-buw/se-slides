@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds this course with the shared se-slides tools: ./build.sh [lecture ...] [--pdf] [--strict]
+# Builds this course with the shared se-slides tools: ./build.sh [lecture ...] [--pdf] [--layout] [--strict] [--release]
 set -euo pipefail
 cd "$(dirname "$0")"
 core=_extensions/se-slides/tools/build.sh

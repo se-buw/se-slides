@@ -689,8 +689,12 @@ public class BuildCode {
                 // no daemon: on Windows it inherits our output handle and keeps it open, and Quarto then
                 // waits for the end of our output forever
                 Path out = Files.createTempFile("gradlew", ".log");
-                Process p = new ProcessBuilder(gradlew.toString(), "javafxModules", "-q", "--no-daemon")
-                        .directory(src.toFile()).redirectErrorStream(true).redirectOutput(out.toFile()).start();
+                ProcessBuilder pb = new ProcessBuilder(gradlew.toString(), "javafxModules", "-q", "--no-daemon")
+                        .directory(src.toFile()).redirectErrorStream(true).redirectOutput(out.toFile());
+                // Gradle on the JDK of this build (tool cache or CI), not on whatever JAVA_HOME or PATH
+                // names: a computer set up with bootstrap.ps1 alone may have no other JDK
+                pb.environment().put("JAVA_HOME", System.getProperty("java.home"));
+                Process p = pb.start();
                 if (p.waitFor() != 0) System.out.println(indent(Files.readString(out, StandardCharsets.UTF_8)));
                 Files.deleteIfExists(out);
             }

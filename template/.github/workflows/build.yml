@@ -14,21 +14,26 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
-          # se-slides is private: a fine-grained token with read access to it,
+          # se-slides is public; if it becomes private: a fine-grained token with read access to it,
           # stored as repository secret SE_SLIDES_TOKEN
-          token: ${{ secrets.SE_SLIDES_TOKEN }}
-      - uses: actions/setup-java@v4
+          token: ${{ secrets.SE_SLIDES_TOKEN || github.token }}
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: "1.10.18"
-      - name: Build HTML and PDF
-        run: ./build.sh --pdf --strict
+      # the same headless browser as bootstrap.ps1 locally (Chrome for Testing), for PDF and layout report
+      - name: Browser for PDF export
+        run: bash _extensions/se-slides/tools/bootstrap.sh
+      # PDFs are retried when the browser prints too early or hangs; layout problems are warnings
+      # (annotations of this run), only ::: todo blocks, narration and code errors fail
+      - name: Build HTML and PDF of the released lectures (release.txt)
+        run: ./build.sh --pdf --strict --release
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

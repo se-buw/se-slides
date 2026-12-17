@@ -11,7 +11,7 @@
   ./build.ps1 -Release        # only the lectures in release.txt (all if there is none), as on the website
   ./build.ps1 05 -Preview     # live preview in the browser while editing
   ./build.ps1 -Lenient        # drafting: missing alt texts, credits, regions are warnings
-  ./build.ps1 -Strict         # release: also fail on ::: todo blocks and layout problems
+  ./build.ps1 -Strict         # release: also fail on ::: todo blocks (layout problems stay warnings)
   ./build.ps1 05 -Layout      # HTML plus layout report (also part of -Pdf)
   ./build.ps1 05 -ShowLayout  # also mark overflowing slides in the browser and PDF
   ./build.ps1 -Clean          # delete the build output and take all code results and screenshots again
@@ -32,6 +32,9 @@ $ErrorActionPreference = 'Stop'
 $Root = (Get-Location).Path
 if (-not (Test-Path (Join-Path $Root '_quarto.yml'))) { throw "Run this from a course folder (no _quarto.yml in $Root)." }
 $ToolCache = if ($env:SE_SLIDES_HOME) { $env:SE_SLIDES_HOME } else { Join-Path $env:LOCALAPPDATA 'se-slides' }
+# Quarto's own browser (Mermaid in PDF/Typst output): the pinned one, not the system Edge (bootstrap.ps1)
+$headlessShell = Join-Path $ToolCache 'chrome-headless-shell/chrome-headless-shell.exe'
+if (-not $env:QUARTO_CHROMIUM -and (Test-Path $headlessShell)) { $env:QUARTO_CHROMIUM = $headlessShell }
 
 function Find-Quarto {
   $cached = Join-Path $ToolCache 'quarto/bin/quarto.exe'
@@ -103,24 +106,30 @@ function Export-Pdf([string[]]$targets) {
     if ($browser -notmatch 'chrome-headless-shell') { $chromeArgs = @('--headless=new') + $chromeArgs }
     # Start-Process does not quote: quote arguments with spaces (course folders with spaces)
     $chromeArgs = $chromeArgs | ForEach-Object { if ($_ -match ' ') { '"' + $_ + '"' } else { $_ } }
-    # a browser that hangs must not block a build
-    # The browser occasionally prints before the slides are laid out (a 1-page PDF):
-    # compare the page count with the number of slides and retry (up to 4 attempts).
-    # headings outside code fences, without hidden slides (they are not printed)
+    # The browser occasionally prints before the slides are laid out (a 1-page PDF), hangs or
+    # writes nothing: compare the page count with the number of slides and retry (up to 4 attempts,
+    # as tools/build.sh does). Expected: headings outside code fences, without hidden slides (not printed).
     $expected = 0; $fence = $false
     foreach ($line in Get-Content "lectures/$d.qmd") {
       if ($line -match '^\s*(```|~~~)') { $fence = -not $fence; continue }
       if (-not $fence -and $line -match '^#{1,2} ' -and $line -notmatch 'visibility="hidden"') { $expected++ }
     }
+    $pages = 0
     for ($attempt = 1; $attempt -le 4; $attempt++) {
       Remove-Item $pdf -ErrorAction SilentlyContinue
       $p = Start-Process -FilePath $browser -ArgumentList $chromeArgs -PassThru -NoNewWindow -RedirectStandardError "$profileDir.log"
-      if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw "PDF export of $d timed out ($browser)" }
-      if (-not (Test-Path $pdf)) { throw "PDF export failed for $d ($browser)" }
+      # a browser that hangs must not block a build
+      if (-not $p.WaitForExit(120000)) {
+        Stop-Process -Id $p.Id -Force
+        Write-Host "     timed out, retrying"
+        continue
+      }
+      if (-not (Test-Path $pdf)) { Write-Host "     no PDF written, retrying"; continue }
       $pages = ([regex]::Matches([IO.File]::ReadAllText($pdf, [Text.Encoding]::GetEncoding(28591)), '/Type /Page[^s]')).Count
       if ($pages -ge $expected) { break }
       Write-Host "     only $pages of $expected pages, retrying"
     }
+    if (-not (Test-Path $pdf)) { throw "PDF export failed for $d after 4 attempts ($browser)" }
     if ($pages -lt $expected) { throw "PDF of $d has only $pages pages, expected at least $expected" }
   }
 }
@@ -143,7 +152,8 @@ function Test-Layout([string[]]$targets) {
     if ($browser -notmatch 'chrome-headless-shell') { $chromeArgs = @('--headless=new') + $chromeArgs }
     $chromeArgs = $chromeArgs | ForEach-Object { if ($_ -match ' ') { '"' + $_ + '"' } else { $_ } }
     $p = Start-Process -FilePath $browser -ArgumentList $chromeArgs -PassThru -NoNewWindow -RedirectStandardOutput $dom -RedirectStandardError "$profileDir.log"
-    if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; throw "Layout check of $d timed out ($browser)" }
+    # only a report: a browser that hangs costs this deck's report, not the build
+    if (-not $p.WaitForExit(120000)) { Stop-Process -Id $p.Id -Force; Write-Warning "Layout check of $d timed out ($browser)"; continue }
     $m = [regex]::Match([IO.File]::ReadAllText($dom), '<div id="course-layout-report" hidden="">(.*?)</div>')
     Remove-Item $dom -ErrorAction SilentlyContinue
     if (-not $m.Success) { Write-Warning "Layout check of $d produced no report"; continue }
@@ -218,9 +228,11 @@ if ($renderTargets.Count -le 1) {
 if ((Test-Narration $targets) -and $Strict) { throw 'Narration errors, see above (lecture-video.ps1 <lecture> check)' }
 
 if ($Pdf -or $Moodle) { Export-Pdf $targets }
+# Layout problems are warnings, also in -Strict and CI (tools/build.sh): overflowing slides, small
+# diagram text and wide code lines are for the author to judge, and must not stop a release.
 if ($Pdf -or $Moodle -or $Layout -or $Strict) {
   $layoutProblems = Test-Layout $targets
-  if ($Strict -and $layoutProblems) { throw "$layoutProblems layout problem(s), see _build/layout/" }
+  if ($layoutProblems) { Write-Warning "$layoutProblems layout problem(s), see _build/layout/" }
 }
 
 if ($Moodle) {
