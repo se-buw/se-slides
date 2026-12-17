@@ -5,6 +5,7 @@ import java.io.PrintStream;
 import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -33,13 +34,16 @@ import jdk.jshell.VarSnippet;
  * Checks and prepares all course code before the slides are rendered.
  *
  * For every lecture folder code/NN-name/ it
- *  1. compiles all *.java files (javac --release 25 -Xlint:all) into _build/classes/NN-name,
+ *  1. compiles all *.java files (javac --release 25 -Xlint:all) into _build/classes/NN-name:
+ *     those of the folder itself (the unnamed package) and those of package folders such as
+ *     cloakroom/Locker.java (package cloakroom;),
  *  2. runs every program that has an input file X.in or a "// @run" marker and
- *     writes the console transcript to _build/out/NN-name/X.txt,
+ *     writes the console transcript to _build/out/NN-name/X.txt (cloakroom/X.txt for a package),
  *  3. evaluates every *.jsh file with JShell and writes a jshell-style transcript
  *     to _build/out/NN-name/X.jsh.txt,
  *  4. checks that every file in broken/ really fails to compile and writes the
- *     compiler message to _build/out/NN-name/broken/X.txt (warnings/: compiles with a warning),
+ *     compiler message to _build/out/NN-name/broken/X.txt (warnings/: compiles with a warning);
+ *     broken/ and warnings/ may have package folders, too (broken/security/X.java),
  *  5. takes screenshots of JavaFX programs (see FxShots.java) if the lecture has a screenshots.txt,
  * and finally writes course.code-workspace (one VS Code project per lecture folder).
  *
@@ -218,23 +222,21 @@ public class BuildCode {
         Files.createDirectories(classes);
         Files.createDirectories(out);
 
-        List<Path> javaFiles = listFiles(src, ".java");
+        List<Path> javaFiles = sourceFiles(src);
         if (!javaFiles.isEmpty()) {
             boolean ok = compile(javaFiles, classes, lecture, true);
             if (ok) {
-                for (Path f : javaFiles) runIfWanted(f, classes, tools, out);
+                for (Path f : javaFiles) runIfWanted(f, src, classes, tools, out);
             }
         }
         for (Path jsh : listFiles(src, ".jsh")) runJShell(jsh, out.resolve(jsh.getFileName() + ".txt"));
-        Path broken = src.resolve("broken");
-        if (Files.isDirectory(broken)) {
-            Files.createDirectories(out.resolve("broken"));
-            for (Path f : listFiles(broken, ".java")) checkBroken(f, out.resolve("broken"), false, classes);
-        }
-        Path warn = src.resolve("warnings");
-        if (Files.isDirectory(warn)) {
-            Files.createDirectories(out.resolve("warnings"));
-            for (Path f : listFiles(warn, ".java")) checkBroken(f, out.resolve("warnings"), true, classes);
+        for (String dir : List.of("broken", "warnings")) {
+            Path from = src.resolve(dir);
+            for (Path f : javaFiles(from, Set.of())) {
+                Path to = out.resolve(dir).resolve(from.relativize(f.getParent()));
+                Files.createDirectories(to);
+                checkBroken(f, to, dir.equals("warnings"), classes);
+            }
         }
     }
 
@@ -243,9 +245,14 @@ public class BuildCode {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         Path src = CODE.resolve(lecture);
         for (Path dir : List.of(src, src.resolve("broken"), src.resolve("warnings"))) {
-            for (String ext : List.of(".java", ".in", ".jsh")) {
-                for (Path f : listFiles(dir, ext)) addToHash(md, ROOT.relativize(f).toString().replace('\\', '/'), f);
+            List<Path> files = new ArrayList<>();
+            for (Path f : javaFiles(dir, dir.equals(src) ? NOT_PACKAGES : Set.of())) {
+                files.add(f);
+                Path in = f.resolveSibling(baseName(f) + ".in");
+                if (Files.exists(in)) files.add(in);
             }
+            files.addAll(listFiles(dir, ".jsh"));
+            for (Path f : files) addToHash(md, ROOT.relativize(f).toString().replace('\\', '/'), f);
         }
         addToHash(md, "BuildCode", TOOLS.resolve("BuildCode.java"));
         addToHash(md, "EchoRunner", TOOLS.resolve("EchoRunner.java"));
@@ -274,6 +281,48 @@ public class BuildCode {
         try (Stream<Path> s = Files.list(dir)) {
             return s.filter(p -> p.toString().endsWith(ext)).sorted().toList();
         }
+    }
+
+    /** Subfolders of a lecture folder that hold no packages of its programs. */
+    static final Set<String> NOT_PACKAGES = Set.of("broken", "warnings", "fx");
+
+    /** The programs of a lecture: the folder itself and its package folders, without broken/, warnings/ and fx/. */
+    static List<Path> sourceFiles(Path src) throws IOException {
+        return javaFiles(src, NOT_PACKAGES);
+    }
+
+    /**
+     * The .java files of a source folder: those at its top level (the unnamed package) and those in
+     * subfolders whose files declare the package of their folder (cloakroom/Locker.java with
+     * "package cloakroom;"). Other subfolders (build output, resources, hidden folders and the
+     * folders in skip) are left out.
+     */
+    static List<Path> javaFiles(Path root, Set<String> skip) throws IOException {
+        List<Path> files = new ArrayList<>(listFiles(root, ".java"));
+        if (!Files.isDirectory(root)) return files;
+        List<Path> dirs;
+        try (Stream<Path> s = Files.list(root)) {
+            dirs = s.filter(Files::isDirectory)
+                    .filter(d -> !skip.contains(d.getFileName().toString()) && !d.getFileName().toString().startsWith("."))
+                    .sorted().toList();
+        }
+        for (Path dir : dirs) {
+            try (Stream<Path> s = Files.walk(dir)) {
+                for (Path f : s.filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p)).sorted().toList()) {
+                    String folder = root.relativize(f.getParent()).toString().replace(File.separatorChar, '.');
+                    if (packageOf(f).equals(folder)) files.add(f);
+                }
+            }
+        }
+        return files;
+    }
+
+    private static final Pattern PACKAGE = Pattern.compile("(?m)^\\s*package\\s+([\\w.]+)\\s*;");
+
+    /** The package a Java file declares, "" for the unnamed package. */
+    static String packageOf(Path file) throws IOException {
+        Matcher m = PACKAGE.matcher(Files.readString(file));
+        return m.find() ? m.group(1) : "";
     }
 
     // ---------------------------------------------------------------- compiling
@@ -374,9 +423,12 @@ public class BuildCode {
 
     // ---------------------------------------------------------------- running
 
-    static void runIfWanted(Path file, Path classes, Path tools, Path out) throws Exception {
+    static void runIfWanted(Path file, Path src, Path classes, Path tools, Path out) throws Exception {
         String text = Files.readString(file);
         String name = file.getFileName().toString().replaceFirst("\\.java$", "");
+        String pkg = packageOf(file);
+        String className = pkg.isEmpty() ? name : pkg + "." + name;
+        Path transcriptFile = out.resolve(src.relativize(file).toString().replaceFirst("\\.java$", ".txt"));
         Path input = file.resolveSibling(name + ".in");
         boolean hasInput = Files.exists(input);
         List<String> programArgs = argsMarker(text);
@@ -391,7 +443,7 @@ public class BuildCode {
         List<String> cmd = new ArrayList<>(List.of(java,
                 "-Duser.language=en", "-Duser.country=US", "-Duser.timezone=Europe/Berlin",
                 "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
-                "-cp", classes + File.pathSeparator + tools, "EchoRunner", name));
+                "-cp", classes + File.pathSeparator + tools, "EchoRunner", className));
         if (programArgs != null) cmd.addAll(programArgs);
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectErrorStream(true);
         pb.redirectInput(hasInput ? ProcessBuilder.Redirect.from(input.toFile())
@@ -408,7 +460,8 @@ public class BuildCode {
             return;
         }
         String transcript = new String(bytes, StandardCharsets.UTF_8).replace("\r\n", "\n");
-        Files.writeString(out.resolve(name + ".txt"), transcript);
+        Files.createDirectories(transcriptFile.getParent());
+        Files.writeString(transcriptFile, transcript);
         int exit = p.exitValue();
         if (exit != 0 && !expectException) {
             System.out.println(ROOT.relativize(file) + ": error: exit code " + exit + "\n" + indent(transcript));
@@ -609,7 +662,7 @@ public class BuildCode {
         Path classes = BUILD.resolve("fxclasses").resolve(lecture);
         deleteTree(classes);
         Files.createDirectories(classes);
-        List<Path> files = new ArrayList<>(listFiles(src, ".java"));
+        List<Path> files = new ArrayList<>(sourceFiles(src));
         files.addAll(listFiles(src.resolve("fx"), ".java"));
         files.add(TOOLS.resolve("FxShots.java"));
         JavaCompiler javac = ToolProvider.getSystemJavaCompiler();

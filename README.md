@@ -139,6 +139,7 @@ code/NN-topic/            examples of that lecture
   X.java                  compilable example (class names may repeat in other lectures)
   X.in                    input for X: the build runs X with it and records the console session
   X.jsh                   jshell snippets: the build evaluates them and records a transcript
+  pkg/X.java              a class in package pkg (package pkg;), compiled and run with the rest
   broken/X.java           must NOT compile; the compiler message can be shown on a slide
   warnings/X.java         must compile with a javac -Xlint:all warning, which can be shown on a slide
 images/ + credits.yml     images with source and licence
@@ -189,6 +190,10 @@ errors on purpose with `// @expect-error`. Marker lines at the start or end of a
 in whole-file listings. Programs run with an English locale and the time zone Europe/Berlin, so
 outputs are the same on every machine. Code is compiled with `-g`, so helpful NullPointerException
 messages name local variables. Files in `broken/` and `warnings/` may use the lecture's other classes.
+A folder whose files declare its name as their package (`cloakroom/Locker.java` with `package
+cloakroom;`) is a package: its classes are compiled with the others and run by their full name, and
+their outputs are found under the same path (`{.java include=cloakroom/Attendant.java output=right}`).
+`broken/` and `warnings/` may have package folders, too (`{{< error broken/security/NightGuard.java >}}`).
 jshell files start with the default imports of interactive jshell (`java.util.*`, `java.util.stream.*`, …).
 
 **No Java only on the slide.** Every Java listing comes from a file in `code/`, so the build compiles it:
