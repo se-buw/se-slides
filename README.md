@@ -74,8 +74,11 @@ On Linux/macOS/CI: `./build.sh [lecture] [--pdf] [--layout] [--strict] [--lenien
 with the same behaviour: the same browser (run `tools/bootstrap.sh` once), the same PDF retries and
 the same layout report. In GitHub Actions the layout problems appear as warning annotations of the run.
 
-The PDF export checks each PDF: if the browser printed before the slides were laid out (fewer pages
-than slides), wrote nothing or hung (2 minutes), it tries again, up to 4 times.
+Printing and the layout report wait for the slides themselves: `se-slides.js` runs Reveal's print
+layout on headless Chrome's virtual time (otherwise Chrome printed a blank page before the layout), and
+writes the layout report only after the print layout, the diagrams and the fonts are done. The page
+count is a check on top: a PDF with fewer pages than slides, or a browser that writes nothing or hangs
+(2 minutes), gets up to 4 attempts and then fails the build, rather than publishing a broken PDF.
 
 The build fails if code does not compile, a program crashes, a jshell snippet fails, a file in
 `broken/` compiles, an image has no alt text or no entry in `images/credits.yml`, or an included

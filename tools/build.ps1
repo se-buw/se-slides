@@ -106,9 +106,10 @@ function Export-Pdf([string[]]$targets) {
     if ($browser -notmatch 'chrome-headless-shell') { $chromeArgs = @('--headless=new') + $chromeArgs }
     # Start-Process does not quote: quote arguments with spaces (course folders with spaces)
     $chromeArgs = $chromeArgs | ForEach-Object { if ($_ -match ' ') { '"' + $_ + '"' } else { $_ } }
-    # The browser occasionally prints before the slides are laid out (a 1-page PDF), hangs or
-    # writes nothing: compare the page count with the number of slides and retry (up to 4 attempts,
-    # as tools/build.sh does). Expected: headings outside code fences, without hidden slides (not printed).
+    # The race that printed before the slides were laid out (a 1-page PDF) is fixed in se-slides.js
+    # (animation frames on virtual time). Still, a PDF must have a page per slide: if not, or if the
+    # browser hangs or writes nothing, try again (up to 4 attempts, as tools/build.sh) and then fail,
+    # never publish it. Expected: headings outside code fences, without hidden slides (not printed).
     $expected = 0; $fence = $false
     foreach ($line in Get-Content "lectures/$d.qmd") {
       if ($line -match '^\s*(```|~~~)') { $fence = -not $fence; continue }

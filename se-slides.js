@@ -8,6 +8,17 @@
     window.cancelAnimationFrame = function (id) { clearTimeout(id); };
   }
 
+  // Layout report of the print view (below): written once Reveal's print layout (event pdf-ready,
+  // bubbles up from .reveal), the diagrams (sized and fitted) and the fonts are done, not after a
+  // fixed delay, which raced with slow Mermaid diagrams. The fallback only guards a Reveal without
+  // that event; all times are virtual in headless Chrome (--virtual-time-budget=30000).
+  let pdfLaidOut;
+  const pdfReady = new Promise(function (resolve) { pdfLaidOut = resolve; });
+  document.addEventListener("pdf-ready", function () { pdfLaidOut(); });
+  setTimeout(function () { pdfLaidOut(); }, 15000);
+  let diagramsSized;
+  const diagramsReady = new Promise(function (resolve) { diagramsSized = resolve; });
+
   // Generated lecture videos (tools/lecture-video): deck.html?video shows the slides without
   // navigation aids and cursor, and fragments appear without a transition (the video fades itself).
   const VIDEO = /[?&]video(&|=|$)/.test(location.search);
@@ -66,7 +77,8 @@
   // too small and labels ran over or were cut ("previous statemen"). Render them unscaled, then let
   // Reveal scale again. This listener is registered before Quarto's (script order), so it runs first.
   window.addEventListener("load", function () {
-    if (!document.querySelector("pre.mermaid-js")) return sizeDiagrams();
+    // whenReveal runs its callbacks in order: diagramsSized after sizeDiagrams' fitting
+    if (!document.querySelector("pre.mermaid-js")) { sizeDiagrams(); whenReveal(diagramsSized); return; }
     const unscaled = document.createElement("style");
     unscaled.textContent = ".reveal .slides { transform: none !important; zoom: 1 !important; }";
     document.head.appendChild(unscaled);
@@ -77,6 +89,7 @@
       unscaled.remove();
       sizeDiagrams();
       if (window.Reveal && window.Reveal.layout) window.Reveal.layout();
+      whenReveal(diagramsSized);
     })();
   });
 
@@ -470,8 +483,8 @@
     const deck = window.Reveal;
     const printing = document.documentElement.classList.contains("print-pdf") || /print-pdf/.test(location.search);
     if (printing) {
-      // wait for the PDF layout and diagrams
-      setTimeout(function () {
+      // wait for the PDF layout, the diagrams and the fonts (see pdfReady above)
+      Promise.all([pdfReady, diagramsReady, document.fonts.ready]).then(function () {
         const problems = [];
         const pages = Array.from(document.querySelectorAll(".reveal .slides .pdf-page"));
         let count = 0;
@@ -492,7 +505,7 @@
         report.hidden = true;
         report.textContent = JSON.stringify(problems);
         document.body.appendChild(report);
-      }, 1500);
+      });
     } else {
       if (!marksOn()) return;
       setTimeout(function () { checkSlide(deck.getCurrentSlide(), true); }, 300);

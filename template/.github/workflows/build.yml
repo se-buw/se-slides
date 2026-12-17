@@ -30,7 +30,7 @@ jobs:
       # the same headless browser as bootstrap.ps1 locally (Chrome for Testing), for PDF and layout report
       - name: Browser for PDF export
         run: bash _extensions/se-slides/tools/bootstrap.sh
-      # PDFs are retried when the browser prints too early or hangs; layout problems are warnings
+      # each PDF needs a page per slide (else retried, then failing); layout problems are warnings
       # (annotations of this run), only ::: todo blocks, narration and code errors fail
       - name: Build HTML and PDF of the released lectures (release.txt)
         run: ./build.sh --pdf --strict --release

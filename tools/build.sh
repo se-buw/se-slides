@@ -136,8 +136,8 @@ if [ "$pdf" = 1 ]; then
     out="$PWD/_site/pdf/$d.pdf"
     expected="$(expected_pages "$t")"
     echo "PDF  $d"
-    # The browser occasionally prints before the slides are laid out (a 1-page PDF), hangs or writes
-    # nothing: compare the page count with the number of slides and retry (up to 4 attempts, as build.ps1).
+    # The print race (a 1-page PDF) is fixed in se-slides.js. Still, a PDF must have a page per slide:
+    # if not, or if the browser hangs or writes nothing, try again (up to 4 attempts, as build.ps1), then fail.
     pages=0
     for attempt in 1 2 3 4; do
       rm -f "$out"
