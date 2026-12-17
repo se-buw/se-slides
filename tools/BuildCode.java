@@ -760,6 +760,8 @@ public class BuildCode {
     /**
      * Writes course.code-workspace: one VS Code workspace folder (= one Java project) per lecture,
      * so that lectures may reuse class names (Circle in lecture 08 and in lecture 09).
+     * broken/ and warnings/ are source folders of their own: their files are in the default
+     * package, as checkBroken compiles them, so VS Code shows their compiler messages.
      */
     static void writeWorkspace() throws IOException {
         writeWorkspace(ROOT.resolve("course.code-workspace"), allLectures(), false);
@@ -780,7 +782,7 @@ public class BuildCode {
             %s
               ],
               "settings": {
-                "java.project.sourcePaths": ["."],
+                "java.project.sourcePaths": [".", "broken", "warnings"],
                 "files.exclude": { %s"bin": true },
                 "files.associations": { "*.jsh": "java" }
               },
